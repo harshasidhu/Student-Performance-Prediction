@@ -12,7 +12,7 @@ on:
 
 jobs:
   docker-build:
-    name: Build Student Performance Docker Image
+    name: Build and Scan Student Performance Image
     runs-on: ubuntu-latest
 
     steps:
@@ -28,4 +28,15 @@ jobs:
           context: .
           file: ./Dockerfile
           push: false
+          load: true
           tags: student-performance-app:ci-test
+
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: student-performance-app:ci-test
+          format: table
+          exit-code: '0'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
