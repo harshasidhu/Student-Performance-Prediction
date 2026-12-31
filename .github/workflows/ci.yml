@@ -1,5 +1,4 @@
-
-name: Student Performance CI
+name: Student Performance CI/CD
 
 on:
   push:
@@ -11,13 +10,16 @@ on:
       - main
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
   docker-build:
     name: Build, Scan and Push Student Performance Image
     runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout source code
@@ -64,5 +66,89 @@ jobs:
           REPOSITORY: student-performance-app
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker tag student-performance-app:ci-test $REGISTRY/$REPOSITORY:$IMAGE_TAG
-          docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+          docker tag student-performance-app:ci-test \
+            "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+
+          docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+
+  update-gitops:
+    name: Update Helm Image Tag in GitOps Repository
+    needs: docker-build
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    concurrency:
+      group: student-performance-gitops
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout GitOps repository
+        uses: actions/checkout@v4
+        with:
+          repository: harshasidhu/Student-Performance-gitops
+          token: ${{ secrets.GITOPS_TOKEN }}
+          ref: main
+          path: gitops
+
+      - name: Verify latest application commit
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api \
+            "repos/$GITHUB_REPOSITORY/commits/main" \
+            --jq '.sha')
+
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer application commit exists. Skipping deployment."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update Docker image tag
+        if: steps.revision.outputs.deploy == 'true'
+        working-directory: gitops
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          FILE="charts/student-performance/values.yaml"
+
+          echo "Previous image tag"
+          grep '^  tag:' "$FILE"
+
+          test "$(grep -c '^  tag:' "$FILE")" -eq 1
+
+          sed -i "s|^  tag:.*|  tag: \"$IMAGE_TAG\"|" "$FILE"
+
+          echo "Updated image tag"
+          grep '^  tag:' "$FILE"
+
+          grep -Fxq "  tag: \"$IMAGE_TAG\"" "$FILE"
+
+          git diff -- "$FILE"
+
+      - name: Commit and push GitOps changes
+        if: steps.revision.outputs.deploy == 'true'
+        working-directory: gitops
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add charts/student-performance/values.yaml
+
+          if git diff --cached --quiet; then
+            echo "Image tag already up to date."
+            exit 0
+          fi
+
+          git commit -m "Deploy student-performance image $IMAGE_TAG"
+
+          git push origin main
