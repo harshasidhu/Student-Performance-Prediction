@@ -84,7 +84,7 @@ st.markdown(
 # SIDEBAR
 # -----------------------------------------
 with st.sidebar:
-    st.title("Grade Predictor")
+    st.title("AI Grade Predictor")
     st.caption("Student Performance Prediction")
 
     st.divider()
