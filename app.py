@@ -8,7 +8,7 @@ from pathlib import Path
 # PAGE CONFIGURATION
 # -----------------------------------------
 st.set_page_config(
-    page_title="AI Student Performance Predictor",
+    page_title=" Student Performance Predictor AI",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
