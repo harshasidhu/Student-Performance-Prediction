@@ -8,7 +8,7 @@ from pathlib import Path
 # PAGE CONFIGURATION
 # -----------------------------------------
 st.set_page_config(
-    page_title="Student Performance Predictor",
+    page_title="AI Student Performance Predictor",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -84,7 +84,7 @@ st.markdown(
 # SIDEBAR
 # -----------------------------------------
 with st.sidebar:
-    st.title("🎓 Grade Predictor")
+    st.title("Grade Predictor")
     st.caption("Student Performance Prediction")
 
     st.divider()
@@ -115,7 +115,7 @@ with st.sidebar:
 # MAIN HEADER
 # -----------------------------------------
 st.markdown(
-    '<div class="main-title">🎓 Student Performance Prediction</div>',
+    '<div class="main-title">AI Student Performance Prediction</div>',
     unsafe_allow_html=True
 )
 
